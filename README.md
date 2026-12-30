@@ -1,23 +1,40 @@
 <p align="center"><img src="docs/assets/banner.svg" alt="LETRANIX — Document Intelligence Platform" width="100%"></p>
 
-**From raw document to reviewed data — on your own machine.** LETRANIX imports PDFs, scans, photos and text files, runs **local OCR**, extracts **typed fields with per-field evidence**, sends every result through **assisted human review**, **learns from the corrections** in a way that is measured, and delivers approved records to external systems through an **idempotent outbox** — with a complete audit trail.
+[Português](docs/README_PT.md) · [Five-minute demo](docs/DEMO.md) · [Run locally](#installation) · [Test results](#tests)
 
-> Source-available portfolio project. No open-source license is granted (see [rights](docs/THIRD_PARTY.md)). All documents, names and figures in this repository are synthetic. [Português](docs/README_PT.md)
+**Where did this value come from?** Select a field in LETRANIX and the viewer takes you to the page and highlights the text behind it. You can check an invoice total, correct a misread order number or flag a discrepancy before approving the record.
 
-![Assisted review of an OCR'd synthetic inspection report](docs/assets/04-ocr-review.png)
+LETRANIX runs OCR and field extraction locally. **Approving a record and sending it are separate decisions.** The demo lets you try both on one machine.
+
+> This is a source-available portfolio project. The sample documents, names and amounts are synthetic. No open-source license is granted. See [rights and distribution](docs/THIRD_PARTY.md).
+
+![An inspection report with the selected field highlighted on the scanned page](docs/assets/04-ocr-review.png)
+
+## What changes after review?
+
+Suppose a supplier labels its order number `Job reference`. When a reviewer fills in the missing number and approves the document, LETRANIX can learn the new label from the surrounding text. A rule needs support from two distinct documents by default. The system disables it if contradictions outnumber confirmations.
+
+The [learning benchmark](docs/evaluation/learning.json) compares the same **338 fields in 60 held-out synthetic text documents** before and after learning from approved examples.
+
+| Test result | Templates only | After learning |
+| --- | ---: | ---: |
+| Exact matches after normalisation | 54.4% | **95.3%** |
+| Values supplied for fields that should be empty | 0 | 0 |
+
+The benchmark uses 60 separate training documents and 30 validation documents to choose the activation threshold. It measures extraction from text. [OCR quality on scanned pages](docs/evaluation/ocr-preprocessing.json) is a separate experiment.
 
 ## Key features
 
-| | |
-|---|---|
-| **Document hub** | Drag-and-drop or folder-inbox import, SHA-256 deduplication, full-text search (SQLite FTS5) over names, OCR text and field values, filters by type/status/date/issues, pagination, batch processing, archive and confirmed deletion, CSV/JSON export. |
-| **OCR pipeline** | Content-based format detection (PDF, PNG, JPEG, multi-page TIFF, WebP, UTF-8 text), embedded PDF text when present, rendering of scanned PDF pages, measured preprocessing (grayscale, contrast, median denoise, deskew, upscaling), automatic 90/180/270° orientation recovery, background job queue with progress, cancellation and crash recovery. |
-| **Structured extraction** | Template-driven fields (`text`, `identifier`, `date`, `number`, `money`, `enum`), label variants, accent/space-tolerant matching, forms with the value *below* the label, line-item tables, date/amount normalisation, regex/enum validation, ambiguity detection. Every value states whether it was **read from a label**, **inferred** or **not found** — nothing is invented. |
-| **Assisted review** | Page viewer with OCR boxes and evidence highlighting, low-confidence lines flagged, candidate pickers, inconsistency flags, editable tables, drafts that survive reloads, approve/reject with reason, reopen, per-field provenance (`confirmed` / `corrected` / `entered`). |
-| **Learning from review** | Corrections become rules (new labels, recurring value fixes, OCR character confusions) that activate after N confirmations and disable themselves when contradicted; a Naive Bayes classifier learns document types from approvals. **Measured: test field accuracy 54.4% → 95.3%, 0 invented values.** |
-| **Integrations** | Adapter contract (`letranix.record/v1`), persistent outbox, retries with exponential backoff, permanent vs transient failures, idempotency keys, a local ledger and a real HTTP adapter against a bundled fictitious records API. |
-| **Audit & settings** | Global, filterable audit of every operation (identifiers only, never document text); validated settings that change behaviour; backup and safe restore; versioned database migrations. |
-| **Desktop** | Tauri 2 shell that starts and stops the local service itself; no IPC, filesystem or shell capabilities granted to the webview. |
+| Workflow | What you can do |
+| --- | --- |
+| Document hub | Drop files into the app or an inbox folder. Search names, OCR text and field values with SQLite FTS5, filter by status or issue, process batches and export CSV or JSON. SHA-256 checks catch duplicate files. |
+| OCR pipeline | Read embedded PDF text or process scanned pages, PNG, JPEG, multi-page TIFF and WebP images. Import UTF-8 text directly. The background queue supports progress tracking, cancellation and crash recovery. |
+| Structured extraction | Define text, identifier, date, number, money and enum fields. Templates handle label variants, values below labels and line-item tables. Validation flags conflicting candidates and unexpected formats. |
+| Assisted review | Inspect source lines and recognition scores, compare candidates, edit tables and save drafts. Each decision records which values the reviewer confirmed, corrected or entered. |
+| Learning from review | Inspect rules for new labels, recurring corrections and character substitutions. A Naive Bayes classifier learns document types from approvals. |
+| Integrations | Deliver `letranix.record/v1` records to a local ledger or a bundled demo HTTP API. A persistent outbox retries transient failures with exponential backoff. Idempotency keys let the destination recognise repeated requests. |
+| Audit & settings | Filter the audit trail, adjust processing settings, back up a workspace and restore it. Versioned migrations handle database upgrades. |
+| Desktop | Run the same interface in a Tauri 2 shell. The webview has no IPC, filesystem or shell permissions. |
 
 ## Gallery
 
@@ -29,22 +46,22 @@
 | **Audit trail** | **Document types** | **Settings** |
 | ![Audit](docs/assets/08-audit.png) | ![Templates](docs/assets/10-types.png) | ![Settings](docs/assets/11-settings.png) |
 
-All screenshots are captured automatically by the end-to-end test suite (`LETRANIX_SCREENSHOTS=1 npm run test:e2e`) from a fresh workspace using generated synthetic documents.
+Playwright captures the screenshots from a fresh workspace with synthetic documents when you set `LETRANIX_SCREENSHOTS=1` and run `npm run test:e2e`.
 
 ## OCR in action
 
-![Recorded run: import, background OCR, review, delivery](docs/assets/demo.gif)
+![Four documents move from import through background OCR and review to delivery](docs/assets/demo.gif)
 
-The animation is a 2.5× speed-up of a real recorded Playwright run (no mock-ups): four synthetic documents are imported, processed in the background queue — including a two-page scanned PDF — then reviewed and delivered. In the review screenshot above, the page was deskewed by −2.0°, each OCR line has a box with the engine's own recognition score, and the focused field's evidence is highlighted on the page.
+This Playwright recording runs at 2.5× speed. One of the four documents is a two-page scanned PDF. In the inspection report pictured above, LETRANIX corrected a −2° skew and drew a box around each recognised line. The score next to a line comes from the OCR engine. It measures recognition confidence for that line, not the accuracy of the extracted field.
 
 ## Assisted review
 
-1. Each field shows its value, where it came from (page, line, box), the rule that produced it and any issues (missing, invalid format, ambiguous, low OCR score).
-2. The reviewer corrects, picks a candidate or flags an inconsistency; edits are kept as a local draft until a decision is saved.
-3. Approval validates every field against the document type (required, format, allowed options) and refuses while a flag is open; rejection requires a reason.
-4. The decision stores per-field provenance and, if approved, feeds the learning rules. Approval **never** sends data anywhere — delivery is a separate, explicit authorisation.
+1. Select a field to see its source, extraction rule and any warnings. The interface distinguishes values read from labels, inferred values and missing fields.
+2. Pick a candidate, enter a correction or flag an inconsistency. The browser restores your draft if you reload the page.
+3. Resolve flags and check required fields, formats and allowed values before approving. Rejection and reopening each require a reason.
+4. Check the decision history. Approved corrections can teach the system new rules. Choose **Send to destination** separately to preview and authorise delivery.
 
-See [docs/REVIEW_WORKFLOW.md](docs/REVIEW_WORKFLOW.md).
+See the [review workflow](docs/REVIEW_WORKFLOW.md) for examples of ambiguous dates, missing fields and OCR errors.
 
 ## Architecture
 
@@ -67,7 +84,7 @@ flowchart LR
   O -->|HTTP + Idempotency-Key| M[Fictitious records API]
 ```
 
-More diagrams (OCR pipeline, review state machine, data model, delivery sequence) in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The [architecture guide](docs/ARCHITECTURE.md) diagrams the OCR pipeline, review states, data model and delivery sequence.
 
 ## Technologies
 
@@ -75,7 +92,7 @@ Python 3.12 · FastAPI · SQLite (WAL, FTS5, versioned migrations) · RapidOCR o
 
 ## Installation
 
-Windows, Python 3.12, Node 24. Rust and WebView2 are needed only for the desktop shell.
+The tested setup uses Windows, Python 3.12 and Node.js 24. Only the desktop shell requires Rust and WebView2. From the repository root, run the following commands in PowerShell.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -84,7 +101,7 @@ npm ci
 npm run build
 ```
 
-`requirements.txt` is the minimal runtime set; `requirements-ocr.txt` adds the OCR engine; `requirements-lock.txt` is the exact validated environment.
+`requirements.txt` covers the basic runtime. `requirements-ocr.txt` adds image recognition. The commands above use `requirements-lock.txt` to reproduce the validated environment.
 
 ## Running
 
@@ -93,30 +110,36 @@ npm run build
 .\.venv\Scripts\python.exe -m letranix serve --with-destination   # http://127.0.0.1:8795 (+ demo API on :8797)
 ```
 
-Desktop: `cargo build --manifest-path src-tauri/Cargo.toml`, then run `src-tauri\target\debug\letranix-desktop.exe` — it reuses a running service or starts one from `.venv` and stops it on exit. Other commands: `letranix evaluate` (learning benchmark), `letranix benchmark` (OCR preprocessing), `letranix mock-destination`. Details in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+Open [the local app](http://127.0.0.1:8795) and select `inspection-report.png` in **Documents**. Select a field to see its source on the page. To test the HTTP integration, follow the [demo walkthrough](docs/DEMO.md).
+
+For the desktop app, run `cargo build --manifest-path src-tauri/Cargo.toml` and launch `src-tauri\target\debug\letranix-desktop.exe`. The shell reuses an existing service or starts one from `.venv` and stops it on exit.
+
+The [setup guide](docs/GETTING_STARTED.md) covers custom workspaces and the `letranix evaluate`, `letranix benchmark` and `letranix mock-destination` commands.
 
 ## Tests
 
+The [local validation report](docs/VALIDATION.md) records these results on Windows 11. For the Python commands, activate the virtual environment first. Browser tests require Playwright's Chromium browser (`npx playwright install chromium`).
+
 | Suite | Command | Last local result |
 |---|---|---|
-| Backend: unit, service, API, real OCR, real HTTP integration, migration, backup | `python -m pytest -q` | **75 passed** |
+| Backend unit, service, API, real OCR, real HTTP integration, migration, backup | `python -m pytest -q` | **75 passed** |
 | Browser end-to-end on a fresh workspace | `npm run test:e2e` | **3 passed** |
 | Static checks | `npm run typecheck`, `npm run lint`, `npm run format:check`, `ruff check`, `bandit -r letranix` | clean |
 | Learning benchmark | `python -m letranix evaluate` | [learning.json](docs/evaluation/learning.json) |
 | OCR preprocessing benchmark | `python -m letranix benchmark` | [ocr-preprocessing.json](docs/evaluation/ocr-preprocessing.json) |
 | Performance | `python scripts/perf.py` | [performance.json](docs/evaluation/performance.json) |
 
-What each test covers, what is *not* covered and the measured figures are in [docs/VALIDATION.md](docs/VALIDATION.md). A feature-by-feature status matrix is in [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
+See the [capability matrix](docs/CAPABILITIES.md) for implementation status and test coverage by feature.
 
 ## Security and privacy
 
-- Binds to `127.0.0.1` only; Host and Origin checks, per-start session token, no CORS, strict CSP, `nosniff`, attachment downloads.
-- No document content leaves the machine. The only outbound HTTP is the explicit delivery to an endpoint restricted to loopback, without redirects.
-- Storage paths are generated identifiers; uploads are size/page/pixel bounded before parsing; damaged files are rejected at import.
-- Parameterised SQL and quoted FTS terms; CSV export neutralises formula injection; backup restore validates archive members.
-- Audit entries contain identifiers and codes, never document text (asserted by a test).
+- The service binds to `127.0.0.1` and checks Host and Origin headers. It uses a per-start session token, a strict content security policy and `nosniff`. CORS is disabled.
+- Document processing stays on the machine. The HTTP adapter requires explicit authorisation and accepts only loopback destinations, with redirects disabled.
+- Generated identifiers determine storage paths. The importer limits file size, page count and pixel count and rejects damaged files.
+- Queries use parameters and quoted full-text search terms. CSV export neutralises spreadsheet formulas. Restore checks the contents of backup archives.
+- The audit trail stores identifiers and event codes without document text.
 
-Limits and the threat model are in [docs/SECURITY.md](docs/SECURITY.md).
+Read the [threat model](docs/SECURITY.md) before working with sensitive files.
 
 ## Roadmap
 
@@ -128,8 +151,8 @@ Limits and the threat model are in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Known limitations
 
-- **OCR quality**: the bundled PP-OCR model sometimes drops spaces in large text; only `lowercaseUppercase` boundaries are repaired ("CarlaModelo" → "Carla Modelo"), while lowercase run-ons remain for the reviewer. Handwriting is not evaluated. The preprocessing benchmark uses 10 synthetic images — enough to pick defaults, not to claim general accuracy.
-- **Learning** is rule- and statistics-based (aliases, value/character maps, Naive Bayes). It is not a neural model and is measured only on synthetic data.
-- **Single user, single process per workspace**; reviewer names are self-declared; storage is not encrypted; parsers are not sandboxed.
-- **Desktop**: the shell needs the repository's `.venv` (no embedded Python). Desktop binary distribution remains blocked by a documented build-time Rust advisory (`block-buffer 0.10.4` through `tauri-codegen`); no installer is published.
-- **Rights**: no open-source license is granted; see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+- **OCR.** PP-OCR sometimes drops spaces in large text. The repair step catches changes from lowercase to uppercase (`CarlaModelo` → `Carla Modelo`). Reviewers still need to catch joined lowercase words. The preprocessing benchmark covers ten synthetic images. Handwriting remains untested.
+- **Learning.** The evaluation covers rules and a statistical classifier on synthetic data. Performance on other document layouts is unknown.
+- **Workspace.** One user and one process per workspace. Reviewers supply their own names. Storage is unencrypted, and parsers run without a sandbox.
+- **Desktop.** The shell depends on the repository's `.venv`. A documented build-time Rust advisory for `block-buffer 0.10.4` via `tauri-codegen` blocks binary distribution. No installer is published.
+- **Rights.** No open-source license is granted. See [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
